@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Class Booking Calendar — Daily / Weekly / Monthly</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen p-6">
+  <div class="max-w-7xl mx-auto grid grid-cols-12 gap-6">
+    <!-- Sidebar -->
+    <aside class="col-span-3 bg-white rounded shadow p-4">
+      <h2 class="text-lg font-semibold mb-3">Classes & Subjects</h2>
+      <div id="classList" class="space-y-2"></div>
+
+      <hr class="my-4" />
+
+      <h3 class="font-medium">Add Class</h3>
+      <div class="space-y-2 mt-2">
+        <input id="newTitle" placeholder="Title (eg. JS Basics)" class="w-full border rounded px-2 py-1" />
+        <input id="newTeacher" placeholder="Teacher" class="w-full border rounded px-2 py-1" />
+        <div class="flex gap-2">
+          <input id="newCapacity" type="number" min="1" value="6" class="w-1/2 border rounded px-2 py-1" />
+          <input id="newColor" type="color" value="#7c3aed" class="w-1/2 border rounded px-2 py-1" />
+        </div>
+        <button id="addClassBtn" class="w-full bg-indigo-600 text-white px-3 py-1 rounded">Add Class</button>
+      </div>
+
+      <hr class="my-4" />
+
+      <h3 class="font-medium">Settings</h3>
+      <label class="block text-sm text-gray-600 mt-2">Select Date</label>
+      <input id="selectedDate" type="date" class="w-full border rounded px-2 py-1" />
+
+      <div class="mt-3 flex gap-2">
+        <button data-view="day" class="viewBtn flex-1 px-2 py-1 border rounded">Day</button>
+        <button data-view="week" class="viewBtn flex-1 px-2 py-1 border rounded">Week</button>
+        <button data-view="month" class="viewBtn flex-1 px-2 py-1 border rounded">Month</button>
+      </div>
+
+      <div class="mt-4">
+        <button id="manageSlotsBtn" class="w-full px-2 py-1 border rounded">Manage Slots</button>
+      </div>
+
+      <div class="mt-4 text-xs text-gray-500">
+        Note: Data stored in browser localStorage. Use "Manage Slots" to add class timings/slots.
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="col-span-9">
+      <header class="flex items-center justify-between mb-4">
+        <h1 class="text-2xl font-semibold">Booking Calendar</h1>
+        <div class="text-sm text-gray-600">View: <span id="currentViewLabel">Day</span></div>
+      </header>
+
+      <section id="calendarArea" class="bg-white rounded shadow p-4 min-h-[480px]">
+        <!-- calendar rendered here -->
+      </section>
+
+      <section class="mt-4 bg-white rounded shadow p-4">
+        <h3 class="font-medium mb-2">Bookings</h3>
+        <div id="bookingsList" class="space-y-2 text-sm"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Slot Management Modal -->
+  <div id="slotsModal" class="fixed inset-0 bg-black bg-opacity-40 hidden items-center justify-center">
+    <div class="bg-white w-[720px] max-w-full rounded shadow p-4">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-semibold">Manage Slots for Selected Class</h3>
+        <button id="slotsClose" class="text-gray-500">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm">Start Time</label>
+          <input id="slotStart" type="time" class="w-full border rounded px-2 py-1" value="09:00" />
+        </div>
+        <div>
+          <label class="block text-sm">Duration (mins)</label>
+          <input id="slotDuration" type="number" min="15" step="15" class="w-full border rounded px-2 py-1" value="60" />
+        </div>
+        <div>
+          <label class="block text-sm">Repeat (daily / weekly / none)</label>
+          <select id="slotRepeat" class="w-full border rounded px-2 py-1">
+            <option value="none">None</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm">Slots per selected day</label>
+          <input id="slotsCount" type="number" min="1" value="1" class="w-full border rounded px-2 py-1" />
+        </div>
+      </div>
+
+      <div class="mt-4 flex justify-end gap-2">
+        <button id="createSlotsBtn" class="px-3 py-1 bg-indigo-600 text-white rounded">Create Slots</button>
+      </div>
+
+      <div class="mt-4">
+        <h4 class="font-medium">Existing Slots (for selected class)</h4>
+        <div id="existingSlots" class="mt-2 text-sm space-y-2 max-h-48 overflow-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Booking Modal -->
+  <div id="bookModal" class="fixed inset-0 bg-black bg-opacity-40 hidden items-center justify-center">
+    <div class="bg-white w-96 rounded shadow p-4">
+      <h3 class="font-semibold mb-2">Book Slot</h3>
+      <div id="bookSlotInfo" class="text-sm text-gray-700 mb-2"></div>
+      <input id="studentName" placeholder="Student name" class="w-full border rounded px-2 py-1 mb-2" />
+      <input id="studentEmail" placeholder="Email" class="w-full border rounded px-2 py-1 mb-2" />
+      <div class="flex justify-end gap-2">
+        <button id="bookCancel" class="px-3 py-1 border rounded">Cancel</button>
+        <button id="bookConfirm" class="px-3 py-1 bg-green-600 text-white rounded">Confirm</button>
+      </div>
+      <div id="bookError" class="text-red-500 text-sm mt-2 hidden"></div>
+    </div>
+  </div>
+
+<script>
+/* ============================
+   Simple Frontend Calendar App
+   - persists to localStorage
+   - supports day/week/month views
+   - classes have slots with capacity
+   ============================ */
+
+const LS_PREFIX = "classcal:v1:";
+const dom = {
+  classList: document.getElementById("classList"),
+  addClassBtn: document.getElementById("addClassBtn"),
+  newTitle: document.getElementById("newTitle"),
+  newTeacher: document.getElementById("newTeacher"),
+  newCapacity: document.getElementById("newCapacity"),
+  newColor: document.getElementById("newColor"),
+  selectedDate: document.getElementById("selectedDate"),
+  viewBtns: document.querySelectorAll(".viewBtn"),
+  calendarArea: document.getElementById("calendarArea"),
+  currentViewLabel: document.getElementById("currentViewLabel"),
+  bookingsList: document.getElementById("bookingsList"),
+  manageSlotsBtn: document.getElementById("manageSlotsBtn"),
+  slotsModal: document.getElementById("slotsModal"),
+  slotsClose: document.getElementById("slotsClose"),
+  slotStart: document.getElementById("slotStart"),
+  slotDuration: document.getElementById("slotDuration"),
+  slotRepeat: document.getElementById("slotRepeat"),
+  slotsCount: document.getElementById("slotsCount"),
+  createSlotsBtn: document.getElementById("createSlotsBtn"),
+  existingSlots: document.getElementById("existingSlots"),
+  bookModal: document.getElementById("bookModal"),
+  bookSlotInfo: document.getElementById("bookSlotInfo"),
+  bookConfirm: document.getElementById("bookConfirm"),
+  bookCancel: document.getElementById("bookCancel"),
+  studentName: document.getElementById("studentName"),
+  studentEmail: document.getElementById("studentEmail"),
+  bookError: document.getElementById("bookError")
+};
+
+// -------------------- Data model --------------------
+function save(key, val) { localStorage.setItem(LS_PREFIX + key, JSON.stringify(val)); }
+function load(key, fallback) {
+  const raw = localStorage.getItem(LS_PREFIX + key);
+  if (!raw) return fallback;
+  try { return JSON.parse(raw); } catch(e){ return fallback; }
+}
+
+let classes = load("classes", [
+  { id: "c1", title: "JavaScript Basics", teacher: "Saina", capacity: 6, color: "#7c3aed" },
+  { id: "c2", title: "Python Essentials", teacher: "Aman", capacity: 8, color: "#059669" }
+]);
+
+let slots = load("slots", []); // slot: { id, classId, date (YYYY-MM-DD), startTime (HH:MM), endTime (HH:MM), capacityOverride? }
+let bookings = load("bookings", []); // booking: { id, slotId, name, email, createdAt }
+
+// default settings
+let state = load("state", { view: "day", date: new Date().toISOString().slice(0,10), selectedClassId: classes[0].id });
+if (!state.selectedClassId && classes.length) state.selectedClassId = classes[0].id;
+
+// -------------------- Helpers --------------------
+function uid(prefix="id"){ return prefix + Math.random().toString(36).slice(2,9); }
+function fmtTime(hm){ // "HH:MM" -> friendly
+  const [h,m] = hm.split(":");
+  const d = new Date(); d.setHours(Number(h), Number(m));
+  return d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+function addDays(iso, n){
+  const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate()+n);
+  return d.toISOString().slice(0,10);
+}
+function sameDay(a,b){ return a === b; }
+
+// -------------------- Render UI --------------------
+function renderClassList(){
+  dom.classList.innerHTML = "";
+  classes.forEach(c => {
+    const el = document.createElement("div");
+    el.className = "p-2 border rounded flex items-center justify-between";
+    el.innerHTML = `<div>
+      <div class="font-medium">${c.title}</div>
+      <div class="text-xs text-gray-500">${c.teacher}</div>
+    </div>
+    <div class="text-right">
+      <div class="text-sm text-gray-600">Cap: ${c.capacity}</div>
+      <button data-id="${c.id}" class="select-class mt-2 px-2 py-1 text-sm border rounded">Select</button>
+    </div>`;
+    dom.classList.appendChild(el);
+  });
+  // attach selects
+  dom.classList.querySelectorAll(".select-class").forEach(btn=>{
+    btn.onclick = () => {
+      state.selectedClassId = btn.dataset.id;
+      save("state", state);
+      render();
+    };
+  });
+}
+
+function renderCalendar(){
+  dom.calendarArea.innerHTML = "";
+  dom.currentViewLabel.textContent = state.view.charAt(0).toUpperCase() + state.view.slice(1);
+
+  if (state.view === "month") return renderMonth();
+  if (state.view === "week") return renderWeek();
+  return renderDay();
+}
+
+function renderDay(){
+  // show slots of selectedClass on selectedDate
+  const date = state.date;
+  const cls = classes.find(c=>c.id===state.selectedClassId);
+  dom.calendarArea.innerHTML = `
+    <div class="mb-3 flex items-center justify-between">
+      <div><strong>${cls ? cls.title : "Select a class"}</strong> — ${date}</div>
+      <div class="text-sm text-gray-600">Teacher: ${cls ? cls.teacher : "-"}</div>
+    </div>
+    <div id="daySlots" class="space-y-2"></div>
+  `;
+  const container = dom.calendarArea.querySelector("#daySlots");
+
+  // gather slots: slots where date matches OR no explicit slot but we could show default hours (skip for simplicity)
+  const daySlots = slots.filter(s => s.classId === state.selectedClassId && s.date === date)
+    .sort((a,b)=>a.startTime.localeCompare(b.startTime));
+  if (daySlots.length === 0){
+    container.innerHTML = `<div class="text-gray-500">No slots for this day. Use "Manage Slots" to create.</div>`;
+    return;
+  }
+  daySlots.forEach(s => {
+    const slotBookings = bookings.filter(b=>b.slotId===s.id);
+    const capacity = s.capacityOverride || classes.find(c=>c.id===s.classId).capacity;
+    const free = capacity - slotBookings.length;
+    const card = document.createElement("div");
+    card.className = "p-3 border rounded flex items-center justify-between";
+    card.innerHTML = `<div>
+        <div class="font-medium">${fmtTime(s.startTime)} — ${fmtTime(s.endTime)}</div>
+        <div class="text-xs text-gray-500">Seats: ${free}/${capacity}</div>
+      </div>`;
+    const actions = document.createElement("div");
+    const bookBtn = document.createElement("button");
+    bookBtn.className = "px-3 py-1 rounded text-sm";
+    if (free>0){
+      bookBtn.classList.add("bg-green-600","text-white");
+      bookBtn.textContent = "Book";
+      bookBtn.onclick = ()=> openBookModal(s.id);
+    } else {
+      bookBtn.classList.add("bg-gray-300");
+      bookBtn.textContent = "Full";
+      bookBtn.disabled = true;
+    }
+    const listBtn = document.createElement("button");
+    listBtn.className = "ml-2 px-2 py-1 border rounded text-sm";
+    listBtn.textContent = "View";
+    listBtn.onclick = ()=> { alert("Booked students:\\n" + (slotBookings.map(x=>x.name+" — "+x.email).join("\\n")||"None")); };
+    actions.appendChild(bookBtn);
+    actions.appendChild(listBtn);
+    card.appendChild(actions);
+    container.appendChild(card);
+  });
+}
+
+function renderWeek(){
+  // week starting Monday containing state.date
+  const start = (d=>{
+    const dt = new Date(d + "T00:00:00");
+    const day = dt.getDay(); // 0 Sun
+    const diff = (day === 0 ? -6 : 1) - day; // move to Monday
+    dt.setDate(dt.getDate()+diff);
+    return dt.toISOString().slice(0,10);
+  })(state.date);
+
+  const days = Array.from({length:7}).map((_,i)=>addDays(start,i));
+  const cls = classes.find(c=>c.id===state.selectedClassId);
+  dom.calendarArea.innerHTML = `<div class="mb-3 flex items-center justify-between">
+    <div><strong>${cls ? cls.title : "Select a class"}</strong> — Week of ${start}</div>
+    <div class="text-sm text-gray-600">Teacher: ${cls ? cls.teacher : "-"}</div>
+  </div>
+  <div class="grid grid-cols-7 gap-2 text-xs">
+    ${days.map(d=>`<div class="p-2 border rounded"><div class="font-medium">${new Date(d).toLocaleDateString(undefined,{weekday:'short'})}</div><div class="text-sm">${d}</div><div id="col-${d}" class="mt-2 space-y-2"></div></div>`).join("")}
+  </div>`;
+
+  days.forEach(d=>{
+    const cont = document.getElementById("col-"+d);
+    const daySlots = slots.filter(s=>s.classId===state.selectedClassId && s.date===d)
+      .sort((a,b)=>a.startTime.localeCompare(b.startTime));
+    if (daySlots.length===0){
+      cont.innerHTML = `<div class="text-gray-400 text-xs">no slots</div>`;
+      return;
+    }
+    daySlots.forEach(s=>{
+      const slotBookings = bookings.filter(b=>b.slotId===s.id);
+      const capacity = s.capacityOverride || classes.find(c=>c.id===s.classId).capacity;
+      const free = capacity - slotBookings.length;
+      const btn = document.createElement("button");
+      btn.className = "w-full text-left p-2 border rounded";
+      btn.innerHTML = `<div class="flex justify-between"><div>${fmtTime(s.startTime)}</div><div class="text-xs">${free}/${capacity}</div></div>`;
+      btn.onclick = ()=> openBookModal(s.id);
+      cont.appendChild(btn);
+    });
+  });
+}
+
+function renderMonth(){
+  // month grid of state.date's month
+  const base = new Date(state.date + "T00:00:00");
+  base.setDate(1);
+  const month = base.getMonth(), year = base.getFullYear();
+  const firstDayWeekday = base.getDay(); // 0 Sun
+  // compute days in month
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  // build array of dates to show (start from previous sun)
+  const startOffset = firstDayWeekday; // number of blank days before
+  const totalCells = Math.ceil((startOffset + daysInMonth)/7)*7;
+  const cells = Array.from({length: totalCells}).map((_,i)=>{
+    const dayNum = i - startOffset + 1;
+    const dateStr = dayNum>=1 && dayNum<=daysInMonth ? `${year}-${String(month+1).padStart(2,"0")}-${String(dayNum).padStart(2,"0")}` : null;
+    return dateStr;
+  });
+
+  dom.calendarArea.innerHTML = `<div class="mb-3 flex items-center justify-between">
+    <div><strong>${new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'}).format(base)}</strong></div>
+    <div class="text-sm text-gray-600">Class: ${classes.find(c=>c.id===state.selectedClassId)?.title || '-'}</div>
+  </div>
+  <div class="grid grid-cols-7 gap-1 text-xs">
+    ${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(h=>`<div class="p-2 text-center font-medium border-b bg-gray-50">${h}</div>`).join("")}
+    ${cells.map(dateStr => {
+      if (!dateStr) return `<div class="p-2 border min-h-[80px] bg-gray-50"></div>`;
+      // count slots for selected class on this date and total free seats
+      const daySlots = slots.filter(s=>s.classId===state.selectedClassId && s.date===dateStr);
+      const slotCount = daySlots.length;
+      const freeSeats = daySlots.reduce((acc,s)=>{
+        const capacity = s.capacityOverride || classes.find(c=>c.id===s.classId).capacity;
+        const used = bookings.filter(b=>b.slotId===s.id).length;
+        return acc + Math.max(0, capacity - used);
+      },0);
+      return `<div class="p-2 border min-h-[80px]">
+        <div class="flex justify-between items-start">
+          <div class="font-medium">${Number(dateStr.slice(-2))}</div>
+          <div class="text-[11px] text-gray-500">${slotCount} slot${slotCount!==1?'s':''}</div>
+        </div>
+        <div class="mt-2 text-xs text-gray-600">Free seats: ${freeSeats}</div>
+        <div class="mt-2"><button data-date="${dateStr}" class="open-day text-xs px-2 py-1 border rounded">Open Day</button></div>
+      </div>`;
+    }).join("")}
+  </div>`;
+
+  // attach open-day buttons
+  dom.calendarArea.querySelectorAll(".open-day").forEach(b=>{
+    b.onclick = ()=> { state.date = b.dataset.date; state.view = "day"; save("state", state); render(); };
+  });
+}
+
+function renderBookingsList(){
+  dom.bookingsList.innerHTML = "";
+  if (bookings.length === 0) { dom.bookingsList.innerHTML = "<div class='text-gray-500'>No bookings yet</div>"; return; }
+  bookings.slice().reverse().forEach(b=>{
+    const s = slots.find(x=>x.id===b.slotId);
+    const cls = classes.find(c=>c.id=== (s? s.classId: null));
+    const el = document.createElement("div");
+    el.className = "p-2 border rounded flex justify-between items-center";
+    el.innerHTML = `<div><div class="font-medium">${b.name}</div><div class="text-xs text-gray-500">${b.email} — ${cls?cls.title:'?'} — ${s?s.date+' '+s.startTime:''}</div></div>`;
+    const actions = document.createElement("div");
+    const cancel = document.createElement("button");
+    cancel.className = "px-2 py-1 text-xs border rounded text-red-600";
+    cancel.textContent = "Cancel";
+    cancel.onclick = ()=> { if (!confirm("Cancel this booking?")) return; bookings = bookings.filter(x=>x.id!==b.id); save("bookings", bookings); render(); };
+    actions.appendChild(cancel);
+    el.appendChild(actions);
+    dom.bookingsList.appendChild(el);
+  });
+}
+
+// -------------------- Slots management --------------------
+function openSlotsModal(){
+  if (!state.selectedClassId){ alert("Select a class first."); return; }
+  dom.slotsModal.classList.remove("hidden");
+  dom.slotsModal.style.display = "flex";
+  renderExistingSlots();
+}
+
+function closeSlotsModal(){
+  dom.slotsModal.classList.add("hidden");
+  dom.slotsModal.style.display = "none";
+}
+
+function renderExistingSlots(){
+  const list = slots.filter(s=>s.classId===state.selectedClassId).sort((a,b)=> (a.date + a.startTime).localeCompare(b.date + b.startTime));
+  dom.existingSlots.innerHTML = "";
+  if (list.length===0) { dom.existingSlots.innerHTML = "<div class='text-gray-500'>No slots yet.</div>"; return; }
+  list.forEach(s=>{
+    const el = document.createElement("div");
+    el.className = "p-2 border rounded flex justify-between items-center";
+    el.innerHTML = `<div class="text-sm">${s.date} — ${s.startTime} (${s.endTime})</div>`;
+    const dbtn = document.createElement("button");
+    dbtn.className = "px-2 py-1 text-xs border rounded text-red-600";
+    dbtn.textContent = "Delete";
+    dbtn.onclick = ()=>{
+      if (!confirm("Delete slot?")) return;
+      // also delete bookings for this slot
+      bookings = bookings.filter(b=>b.slotId !== s.id);
+      slots = slots.filter(x=>x.id !== s.id);
+      save("slots", slots); save("bookings", bookings);
+      renderExistingSlots(); render(); 
+    };
+    el.appendChild(dbtn);
+    dom.existingSlots.appendChild(el);
+  });
+}
+
+function createSlots(){
+  const startTime = dom.slotStart.value;
+  const duration = Number(dom.slotDuration.value);
+  const repeat = dom.slotRepeat.value;
+  const count = Number(dom.slotsCount.value) || 1;
+  if (!startTime || !duration) { alert("Set start & duration"); return; }
+  // we'll create slots for current selected date (and optionally next days/weeks depending on repeat)
+  const baseDate = state.date;
+  const dates = [];
+  if (repeat === "none") {
+    dates.push(baseDate);
+  } else if (repeat === "daily") {
+    // create for 14 days
+    for (let i=0;i<14;i++) dates.push(addDays(baseDate,i));
+  } else if (repeat === "weekly") {
+    for (let i=0;i<8;i++) dates.push(addDays(baseDate, i*7));
+  }
+  for (const d of dates){
+    for (let i=0;i<count;i++){
+      // for multiple slots per day add startTime offset by duration*i
+      const [h,m] = startTime.split(":").map(Number);
+      const dtStart = new Date(`${d}T00:00:00`);
+      dtStart.setHours(h, m + i*duration);
+      const dtEnd = new Date(dtStart.getTime() + duration*60000);
+      const st = `${String(dtStart.getHours()).padStart(2,'0')}:${String(dtStart.getMinutes()).padStart(2,'0')}`;
+      const ed = `${String(dtEnd.getHours()).padStart(2,'0')}:${String(dtEnd.getMinutes()).padStart(2,'0')}`;
+      const slot = { id: uid("s"), classId: state.selectedClassId, date: d, startTime: st, endTime: ed, capacityOverride: null };
+      slots.push(slot);
+    }
+  }
+  save("slots", slots);
+  renderExistingSlots();
+  render();
+  alert("Slots created.");
+}
+
+// -------------------- Booking flow --------------------
+let activeSlotId = null;
+function openBookModal(slotId){
+  activeSlotId = slotId;
+  const s = slots.find(x=>x.id===slotId);
+  const cls = classes.find(c=>c.id===s.classId);
+  const used = bookings.filter(b=>b.slotId===slotId).length;
+  const cap = s.capacityOverride || cls.capacity;
+  dom.bookSlotInfo.textContent = `${cls.title} — ${s.date} ${fmtTime(s.startTime)} (${used}/${cap} taken)`;
+  dom.bookModal.classList.remove("hidden");
+  dom.bookModal.style.display = "flex";
+}
+
+function closeBookModal(){ dom.bookModal.classList.add("hidden"); dom.bookModal.style.display = "none"; dom.bookError.classList && (dom.bookError.classList.add("hidden")); }
+
+function confirmBook(){
+  const name = dom.studentName.value.trim();
+  const email = dom.studentEmail.value.trim();
+  if (!name || !email) { dom.bookError.textContent = "Enter name and email"; dom.bookError.classList.remove("hidden"); return; }
+  const s = slots.find(x=>x.id===activeSlotId);
+  const cls = classes.find(c=>c.id===s.classId);
+  const used = bookings.filter(b=>b.slotId===activeSlotId).length;
+  const cap = s.capacityOverride || cls.capacity;
+  if (used >= cap) { dom.bookError.textContent = "Slot is full"; dom.bookError.classList.remove("hidden"); return; }
+  const newB = { id: uid("b"), slotId: activeSlotId, name, email, createdAt: new Date().toISOString() };
+  bookings.push(newB);
+  save("bookings", bookings);
+  closeBookModal();
+  dom.studentName.value = ""; dom.studentEmail.value = "";
+  render();
+}
+
+// -------------------- Events --------------------
+dom.addClassBtn.onclick = ()=>{
+  const title = dom.newTitle.value.trim(); const teacher = dom.newTeacher.value.trim();
+  const capacity = Number(dom.newCapacity.value) || 6;
+  const color = dom.newColor.value || "#7c3aed";
+  if (!title) return alert("Title required");
+  const c = { id: uid("c"), title, teacher, capacity, color };
+  classes.push(c); save("classes", classes); dom.newTitle.value=""; dom.newTeacher.value=""; render();
+};
+
+dom.selectedDate.onchange = (e)=> { state.date = e.target.value; save("state", state); render(); };
+
+dom.viewBtns.forEach(b=>{
+  b.onclick = ()=>{
+    state.view = b.dataset.view; save("state", state); render();
+  };
+});
+
+dom.manageSlotsBtn.onclick = openSlotsModal;
+dom.slotsClose.onclick = closeSlotsModal;
+dom.createSlotsBtn.onclick = createSlots;
+dom.bookCancel.onclick = closeBookModal;
+dom.bookConfirm.onclick = confirmBook;
+
+// -------------------- Init --------------------
+function render(){
+  // sync UI state
+  dom.selectedDate.value = state.date;
+  renderClassList();
+  renderCalendar();
+  renderBookingsList();
+}
+render();
+
+// populate initial if empty
+if (!slots.length){
+  // create sample slot entries for next few days for demo
+  const today = state.date;
+  slots.push({ id: uid("s"), classId: classes[0].id, date: today, startTime: "10:00", endTime: "11:00", capacityOverride: null });
+  slots.push({ id: uid("s"), classId: classes[0].id, date: today, startTime: "15:00", endTime: "16:00", capacityOverride: null });
+  slots.push({ id: uid("s"), classId: classes[1].id, date: addDays(today,1), startTime: "09:00", endTime: "10:30", capacityOverride: 5 });
+  save("slots", slots);
+  render();
+}
+</script>
+</body>
+</html>
